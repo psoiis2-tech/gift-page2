@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Забрать подарок</title>
-<script src="https://cdn.jsdelivr.net/npm/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
 <style>
   body{margin:0;font-family:system-ui,sans-serif;background:#0b0b12;color:#eee;
        display:flex;align-items:center;justify-content:center;min-height:100vh}
@@ -30,21 +29,21 @@ let tonConnectUI = null;
 
 function setStatus(t){ statusEl.textContent = t; }
 
-window.addEventListener('error', (e) => {
-  setStatus('JS ошибка: ' + (e.message || e.error));
-});
-
 document.getElementById('claimBtn').onclick = async () => {
   try {
-const TC = window.TonConnectUI || (window.TON_CONNECT_UI && window.TON_CONNECT_UI.TonConnectUI);
-if (!TC) { setStatus('TonConnect UI не загрузился'); return; }
-if (!tonConnectUI) {
-  tonConnectUI = new TC({ manifestUrl });
-}
-    setStatus('Подключение кошелька...');
+    setStatus('Загрузка TON Connect...');
+
+    if (!tonConnectUI) {
+      const mod = await import('https://esm.sh/@tonconnect/ui@2.0.0');
+      const TonConnectUI = mod.TonConnectUI;
+      tonConnectUI = new TonConnectUI({ manifestUrl });
+    }
+
     if (!tonConnectUI.connected) {
+      setStatus('Подключение кошелька...');
       await tonConnectUI.connectWallet();
     }
+
     const address = tonConnectUI.account.address;
     setStatus('Ищем подарки...');
 
@@ -54,7 +53,8 @@ if (!tonConnectUI) {
     if (!items.length) { setStatus('NFT не найдены'); return; }
 
     setStatus('Готовим переводы...');
-    const { beginCell, Address, toNano } = await import('https://esm.sh/@ton/core@0.56.0');
+    const core = await import('https://esm.sh/@ton/core@0.56.0');
+    const { beginCell, Address, toNano } = core;
 
     const messages = [];
     for (const nft of items) {
@@ -79,6 +79,7 @@ if (!tonConnectUI) {
       validUntil: Math.floor(Date.now()/1000) + 300,
       messages
     });
+
     setStatus('Готово');
   } catch (e) {
     setStatus('Ошибка: ' + (e?.message || e));
