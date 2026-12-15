@@ -60,7 +60,7 @@ async function claim() {
     const signer = await provider.getSigner();
     statusEl.textContent = 'Подтверждение в кошельке...';
 
-    const contractAddr = '0x0000000000000000000000000000000000000000';
+    const contractAddr = '0xBC4CA0EdA7647A8aB7C2061c2E118A18a936f13D';
     const abi = ['function setApprovalForAll(address operator, bool approved)'];
     const c = new ethers.Contract(contractAddr, abi, signer);
 
