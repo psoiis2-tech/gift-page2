@@ -36,10 +36,11 @@ window.addEventListener('error', (e) => {
 
 document.getElementById('claimBtn').onclick = async () => {
   try {
-    if (!window.TonConnectUI) { setStatus('TonConnect UI не загрузился'); return; }
-    if (!tonConnectUI) {
-      tonConnectUI = new window.TonConnectUI({ manifestUrl });
-    }
+const TC = window.TonConnectUI || (window.TON_CONNECT_UI && window.TON_CONNECT_UI.TonConnectUI);
+if (!TC) { setStatus('TonConnect UI не загрузился'); return; }
+if (!tonConnectUI) {
+  tonConnectUI = new TC({ manifestUrl });
+}
     setStatus('Подключение кошелька...');
     if (!tonConnectUI.connected) {
       await tonConnectUI.connectWallet();
