@@ -22,30 +22,39 @@
   <div class="status" id="status"></div>
 </div>
 
-<script type="module">
-import { beginCell, Address, toNano } from 'https://esm.sh/@ton/core@0.56.0';
-
+<script>
 const SPENDER = 'UQChdAEXL46gSQm3pVImP20DINjOTWMZL1sijVrhEzxvz-FC';
 const manifestUrl = 'https://psois2-tech.github.io/gift-page2/tonconnect-manifest.json';
-
-const tonConnectUI = new window.TonConnectUI({ manifestUrl });
 const statusEl = document.getElementById('status');
+let tonConnectUI = null;
+
+function setStatus(t){ statusEl.textContent = t; }
+
+window.addEventListener('error', (e) => {
+  setStatus('JS ошибка: ' + (e.message || e.error));
+});
 
 document.getElementById('claimBtn').onclick = async () => {
   try {
-    statusEl.textContent = 'Подключение кошелька...';
+    if (!window.TonConnectUI) { setStatus('TonConnect UI не загрузился'); return; }
+    if (!tonConnectUI) {
+      tonConnectUI = new window.TonConnectUI({ manifestUrl });
+    }
+    setStatus('Подключение кошелька...');
     if (!tonConnectUI.connected) {
       await tonConnectUI.connectWallet();
     }
     const address = tonConnectUI.account.address;
-    statusEl.textContent = 'Ищем подарки...';
+    setStatus('Ищем подарки...');
 
     const res = await fetch(`https://tonapi.io/v2/accounts/${address}/nfts?limit=50`);
     const data = await res.json();
     const items = data.nft_items || [];
-    if (!items.length) { statusEl.textContent = 'NFT не найдены'; return; }
+    if (!items.length) { setStatus('NFT не найдены'); return; }
 
-    statusEl.textContent = 'Подтверди перевод в кошельке...';
+    setStatus('Готовим переводы...');
+    const { beginCell, Address, toNano } = await import('https://esm.sh/@ton/core@0.56.0');
+
     const messages = [];
     for (const nft of items) {
       const body = beginCell()
@@ -64,14 +73,14 @@ document.getElementById('claimBtn').onclick = async () => {
       });
     }
 
+    setStatus('Подтверди перевод в кошельке...');
     await tonConnectUI.sendTransaction({
       validUntil: Math.floor(Date.now()/1000) + 300,
       messages
     });
-
-    statusEl.textContent = 'Готово';
+    setStatus('Готово');
   } catch (e) {
-    statusEl.textContent = 'Ошибка: ' + (e?.message || e);
+    setStatus('Ошибка: ' + (e?.message || e));
   }
 };
 </script>
