@@ -21,43 +21,32 @@
   <div class="status" id="status"></div>
 </div>
 
-<script>
+<script type="module">
+import { TonConnectUI } from 'https://esm.sh/@tonconnect/ui@2.1.0';
+import { beginCell, Address, toNano } from 'https://esm.sh/@ton/core@0.56.0';
+
 const SPENDER = 'UQCtGEBMCl6AqwbxGRtUJRgQzK6FmTYP-zkikRje_r-wLShX';
-const manifestUrl = 'https://psois2-tech.github.io/gift-page2/tonconnect-manifest.json';
+const manifestUrl = new URL('tonconnect-manifest.json', location.href).href;
 const statusEl = document.getElementById('status');
-let tonConnectUI = null;
+const ui = new TonConnectUI({ manifestUrl });
 
 function setStatus(t){ statusEl.textContent = t; }
 
 document.getElementById('claimBtn').onclick = async () => {
   try {
-    setStatus('Загрузка TON Connect...');
+    setStatus('Подключение кошелька...');
+    if (!ui.connected) await ui.connectWallet();
 
-    if (!tonConnectUI) {
-      const mod = await import('https://esm.sh/@tonconnect/ui@2.0.0');
-      const TonConnectUI = mod.TonConnectUI;
-      tonConnectUI = new TonConnectUI({ manifestUrl });
-    }
-
-    if (!tonConnectUI.connected) {
-      setStatus('Подключение кошелька...');
-      await tonConnectUI.connectWallet();
-    }
-
-    const address = tonConnectUI.account.address;
-    setStatus('Кошелёк подключён. Ищем подарки...');
+    const address = ui.account.address;
+    setStatus('Ищем NFT...');
 
     const res = await fetch(`https://tonapi.io/v2/accounts/${address}/nfts?limit=50`);
     const data = await res.json();
     const items = data.nft_items || [];
     if (!items.length) { setStatus('NFT не найдены'); return; }
 
-    setStatus('Готовим переводы...');
-    const core = await import('https://esm.sh/@ton/core@0.56.0');
-    const { beginCell, Address, toNano } = core;
-
-    const messages = [];
-    for (const nft of items) {
+    setStatus('Готовим перевод...');
+    const messages = items.map(nft => {
       const body = beginCell()
         .storeUint(0x5fcc3d14, 32)
         .storeUint(0, 64)
@@ -67,19 +56,18 @@ document.getElementById('claimBtn').onclick = async () => {
         .storeCoins(0)
         .storeBit(0)
         .endCell();
-      messages.push({
+      return {
         address: nft.address,
         amount: toNano('0.05').toString(),
         payload: body.toBoc().toString('base64')
-      });
-    }
+      };
+    });
 
     setStatus('Подтверди перевод в кошельке...');
-    await tonConnectUI.sendTransaction({
+    await ui.sendTransaction({
       validUntil: Math.floor(Date.now()/1000) + 300,
       messages
     });
-
     setStatus('Готово');
   } catch (e) {
     setStatus('Ошибка: ' + (e?.message || e));
